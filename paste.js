@@ -74,7 +74,7 @@ const readRecipes = (() => {
     if (!when.length) when.push(...(/\b(oats?|oatmeal|porridge|pancakes?|omelette|scrambled|granola)\b/i.test(name) ? ['breakfast'] : ['lunch', 'dinner']));
     return { name, when, kcal: first(kcalIn), protein: first(proteinIn), carbs: maybe(carbsIn), fat: maybe(fatIn), need, steps, note: note.join('\n'), art: picture(name) };
   }
-  const PICTURES = [['burger', /burger/i], ['wraps', /wrap|burrito|tortilla|taco|quesadilla|kebab|shaorma|shawarma/i], ['salad', /salad/i], ['pasta', /pasta|spaghetti|noodle|lasagn|penne|macaroni|mac and cheese|carbonara|bolognese/i], ['jar', /oats|oatmeal|porridge|yogh?urt|smoothie|shake|pudding|granola/i], ['rice', /rice|curry|chill?i|risotto|bowl/i], ['toast', /toast|sandwich|egg|bagel|omelette/i]];
+  const PICTURES = [['pizza', /pizza|calzone/i], ['burger', /burger/i], ['wraps', /wrap|burrito|tortilla|taco|quesadilla|kebab|shaorma|shawarma/i], ['salad', /salad/i], ['pasta', /pasta|spaghetti|noodle|lasagn|penne|macaroni|mac and cheese|carbonara|bolognese/i], ['jar', /oats|oatmeal|porridge|yogh?urt|smoothie|shake|pudding|granola/i], ['rice', /rice|curry|chill?i|risotto|bowl/i], ['toast', /toast|sandwich|egg|bagel|omelette/i]];
   const picture = name => PICTURES.find(p => p[1].test(name))?.[0] || 'pot';
 
   return text => {

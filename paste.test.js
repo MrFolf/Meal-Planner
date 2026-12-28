@@ -48,4 +48,7 @@ test('bold calories are not the name', () => {
   eq(read('## Chicken curry\n**About 700 kcal, 50 g protein**\n### Ingredients\n- rice\n### Steps\n1. Cook.').map(r => [r.name, r.kcal]), [['Chicken curry', 700]]);
   eq(read('**Chicken curry**\n*Calories: 700 kcal*\n\n**Ingredients:**\n- rice\n\n**Steps:**\n1. Cook.').map(r => [r.name, r.kcal]), [['Chicken curry', 700]]);
 });
+test('the drawing follows the name', () => {
+  eq(['Chicken pizza', 'Pizza toast', 'Tomato soup'].map(n => read(n + '\nIngredients\n- 1 egg\nSteps\n1. Cook.')[0].art), ['pizza', 'pizza', 'pot']);
+});
 test('text without a recipe', () => { eq(read('Thanks, that sounds good!'), []); eq(read(''), []); });
