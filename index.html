@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Home-cooked meals</title>
+<meta name="claude:search" content="A personal cookbook of home-cooked meals. Drawn dishes stand on shelves with their calories and protein. Pick one to see its ingredients and short cooking steps, and tick them off while cooking. Search by ingredient, sort by protein or calories, mark favorites, and paste in new recipes as text. Calm paper and sage green look. Similar to a recipe box or meal planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='34' fill='%23466657'/%3E%3Cpath d='M30 78h100c0 32-18 44-34 44H64c-16 0-34-12-34-44z' fill='%23f6f4ee'/%3E%3Cpath d='M62 64c-8-9 8-13 0-24M82 64c-8-9 8-13 0-24M102 64c-8-9 8-13 0-24' stroke='%23d8aa62' stroke-width='7' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div class="rooms">
+<aside class="desk" id="desk" aria-label="Recipe" tabindex="-1"></aside>
+<main id="menu">
+  <header><h1>Home-cooked meals</h1><button class="add-btn" id="add" disabled>Add a meal</button></header>
+  <div class="tools">
+    <input id="q" class="search" type="search" placeholder="Meal or ingredient" aria-label="Find a meal or ingredient">
+    <select id="sort" aria-label="Sort meals"><option value="menu">Menu order</option><option value="protein">Most protein</option><option value="kcal">Fewest calories</option></select>
+  </div>
+  <nav class="nav" id="tabs" aria-label="Kinds of meals"></nav>
+  <div id="shelves"></div>
+  <footer><p>Each recipe makes one portion with no added oil. Weights are raw or dry. Calories and protein are estimates until the real labels are checked.</p><button class="cancel" id="back" hidden>Bring back the original meals</button></footer>
+</main>
+</div>
+<dialog id="paste" aria-labelledby="ph"><form id="pasteform" novalidate>
+  <div class="head"><h2 id="ph">Add a meal</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+  <label>Paste a recipe<textarea id="p-text" rows="11" spellcheck="false" aria-describedby="p-help" placeholder="Pesto chicken pasta&#10;635 kcal, 53 g protein&#10;&#10;Ingredients&#10;- 90 g pasta&#10;- 180 g chicken breast&#10;&#10;Steps&#10;1. Boil the pasta."></textarea></label>
+  <p id="p-help">Copy the whole answer from Claude and paste it here. It can hold more than one recipe.</p>
+  <div id="p-found" role="status"></div>
+  <div class="end"><button class="add-btn" id="p-add" disabled>Add meal</button><button type="button" class="cancel" id="p-hand">Type it in instead</button></div>
+</form></dialog>
+<dialog id="dlg" aria-labelledby="dh"><form id="form" novalidate>
+  <div class="head"><h2 id="dh">Add a meal</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+  <label>Name<input id="f-name" maxlength="120" autocomplete="off"></label>
+  <fieldset><legend>Good for</legend><div class="seg" id="f-when"></div></fieldset>
+  <div class="two"><label>Calories (kcal)<input id="f-kcal" type="number" min="0" max="9999" inputmode="numeric"></label><label>Protein (g)<input id="f-protein" type="number" min="0" max="999" inputmode="numeric"></label></div>
+  <label>Ingredients, one per line<textarea id="f-need" rows="6" maxlength="4000" placeholder="90 g pasta&#10;180 g chicken breast"></textarea></label>
+  <label>Steps, one per line<textarea id="f-steps" rows="7" maxlength="8000" placeholder="Boil the pasta.&#10;Stir in the pesto."></textarea></label>
+  <label>Note<textarea id="f-note" rows="2" maxlength="1000"></textarea></label>
+  <fieldset><legend>Drawing</legend><div class="arts" id="f-art"></div></fieldset>
+  <p id="err" role="alert" hidden></p>
+  <div class="end"><button class="add-btn">Save meal</button><button type="button" class="cancel" data-close>Cancel</button><button type="button" class="cancel del" id="del">Delete meal</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
+<script src="meals.js"></script><script src="art.js"></script><script src="paste.js"></script><script src="app.js"></script>
+</body></html>

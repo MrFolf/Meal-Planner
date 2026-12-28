@@ -1,0 +1,200 @@
+/* Shows the meals and keeps what you change. The original meals come from meals.js, and only your own meals,
+   changes and favorites are stored: privately to your account on claude.ai, or in this browser when opened as a file. */
+{
+const $ = i => document.getElementById(i);
+const KEY = 'meals-v1', TICKS = 'meals-ticks', PREFS = '_meals', WHEN = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+const int = v => Math.min(9999, Math.max(0, Math.round(+v || 0)));
+const texts = a => Array.isArray(a) ? a.filter(x => typeof x === 'string') : [];
+const draw = a => `<svg viewBox="0 0 160 110" aria-hidden="true">${(ART[a] || ART.pot)[1]}</svg>`;
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6.500 4.700 4.700 0 0 1 21 8.500C21 14.500 12 20 12 20z"/></svg>';
+const narrow = matchMedia('(max-width:860px)');
+
+let saved = new Map(), favs = new Set(), store = null, tab = 'all', shown = '', editing = null, undoFn = null, toastT, ticks = {}, scrolled = 0;
+try { const t = JSON.parse(localStorage.getItem(TICKS)); if (t && typeof t === 'object') ticks = t; } catch {}
+
+/* Stored data may be old or damaged, so every field is checked. */
+const clean = (id, d) => d.gone ? { id, gone: true } : { id, name: String(d.name || 'Untitled'), when: texts(d.when).filter(w => WHEN[w]), kcal: int(d.kcal), protein: int(d.protein), art: Object.hasOwn(ART, d.art) ? d.art : 'pot', need: texts(d.need), steps: texts(d.steps), note: String(d.note || ''), added: +d.added || 0 };
+const all = () => [...MEALS.map(m => saved.get(m.id) || m), ...[...saved.values()].filter(s => !MEALS.some(m => m.id === s.id)).sort((a, b) => a.added - b.added)].filter(m => !m.gone);
+const find = id => all().find(m => m.id === id);
+
+/* Storage */
+const local = {
+  write() { localStorage.setItem(KEY, JSON.stringify({ meals: [...saved.values()], favs: [...favs] })); },
+  async set() { this.write(); }, async del() { this.write(); }, async prefs() { this.write(); }
+};
+function useLocal() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { saved = new Map(d.meals.map(m => [m.id, clean(m.id, m)])); favs = new Set(texts(d.favs)); } } catch {}
+  ready(local);
+}
+function ready(s) { store = s; $('add').disabled = false; render(); }
+let queue = Promise.resolve(), waiting = 0;
+function keep(job) {
+  waiting++;
+  queue = queue.then(job).catch(() => toast('That change could not be saved. Check your connection and make it again.')).finally(() => waiting--);
+}
+const put = m => { saved.set(m.id, m); keep(() => store.set(m)); };
+const drop = id => { saved.delete(id); keep(() => store.del(id)); };
+async function boot() {
+  if (!window.claude?.use) return useLocal();
+  let db = null, uid = null;
+  try { const [d, u] = await Promise.all([claude.use('db'), claude.use('user')]); db = d; uid = u && await u.id(); } catch {}
+  if (!db || !uid) return useLocal();
+  const path = 'data/users/' + uid;
+  const cloud = {
+    set: ({ id, ...d }) => db.doc(path + '/' + id).set(d), del: id => db.doc(path + '/' + id).delete(),
+    prefs: () => db.doc(path + '/' + PREFS).set({ favs: [...favs] })
+  };
+  db.collection(path).onSnapshot(s => {
+    if (waiting || (s.metadata?.fromCache && !s.docs.length)) return;
+    saved = new Map(); favs = new Set();
+    for (const d of s.docs) d.id === PREFS ? favs = new Set(texts(d.data().favs)) : saved.set(d.id, clean(d.id, d.data()));
+    ready(cloud);
+  }, () => { if (!store) toast('Your own meals could not be loaded. Reload the page to try again.'); });
+}
+
+/* Drawing */
+const sizes = m => [m.kcal && `${m.kcal} kcal`, m.protein && `${m.protein} g protein`].filter(Boolean).join(', ') || 'No calories set';
+const inTab = (m, t) => t === 'all' || (t === 'favorites' ? favs.has(m.id) : m.when.includes(t));
+function render() { renderMenu(); renderRecipe(); }
+function renderMenu() {
+  const list = all(), q = $('q').value.trim().toLowerCase(), sort = $('sort').value;
+  $('tabs').innerHTML = Object.entries({ all: 'All', ...WHEN, favorites: 'Favorites' }).map(([k, v]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${v}<span>${list.filter(m => inTab(m, k)).length}</span></button>`).join('');
+  const hits = list.filter(m => inTab(m, tab) && q.split(/\s+/).every(w => (m.name + ' ' + m.need.join(' ')).toLowerCase().includes(w)));
+  if (sort === 'protein') hits.sort((a, b) => b.protein - a.protein);
+  if (sort === 'kcal') hits.sort((a, b) => (a.kcal || 1e9) - (b.kcal || 1e9));
+  const early = m => m.when.length === 1 && m.when[0] === 'breakfast';
+  const rows = tab === 'all' && sort === 'menu' ? [['Breakfast', hits.filter(early)], ['Lunch and dinner', hits.filter(m => !early(m))]] : [['', hits]];
+  const html = rows.filter(r => r[1].length).map(([h, ms]) => `<section class="shelf">${h && `<h2>${h}</h2>`}<div class="row">${ms.map(tile).join('')}</div></section>`).join('');
+  $('shelves').innerHTML = html || `<div class="empty"><p>${tab === 'favorites' && !q ? 'No favorites yet. Press the heart on a meal to keep it here.' : q ? 'No meal matches that. Try one ingredient, such as chicken.' : 'No meals here yet.'}</p>${q || tab !== 'all' ? '<button class="cancel" data-all>Show all meals</button>' : ''}</div>`;
+  $('back').hidden = !store || !MEALS.some(m => saved.get(m.id)?.gone);
+}
+const tile = m => `<div class="meal"><button class="pick" data-pick="${esc(m.id)}"${m.id === shown ? ' aria-current="true"' : ''}><span class="stand">${draw(m.art)}</span><span class="tell"><strong>${esc(m.name)}</strong><small>${sizes(m)}</small></span></button><button class="heart" data-fav="${esc(m.id)}" aria-pressed="${favs.has(m.id)}" aria-label="Favorite: ${esc(m.name)}"${store ? '' : ' disabled'}>${HEART}</button></div>`;
+function renderRecipe() {
+  const m = find(shown), box = $('desk');
+  if (!m) { box.innerHTML = '<h2>Pick a meal to see how it’s made.</h2>'; return; }
+  const done = ticks[m.id] || [], fav = favs.has(m.id);
+  const list = (a, k) => a.map((t, i) => `<li><label><input type="checkbox" data-tick="${k + i}"${done.includes(k + i) ? ' checked' : ''}><span>${esc(t)}</span></label></li>`).join('');
+  box.innerHTML = `<button class="cancel home" data-home>All meals</button><div class="art">${draw(m.art)}</div><h2>${esc(m.name)}</h2>
+<p class="facts">${m.kcal ? `<span><b>${m.kcal}</b>kcal</span>` : ''}${m.protein ? `<span><b>${m.protein} g</b>protein</span>` : ''}${m.kcal || m.protein ? '' : 'No calories set'}</p>
+${m.need.length ? `<section><h3>You need</h3><ul class="ticks">${list(m.need, 'n')}</ul></section>` : ''}${m.steps.length ? `<section><h3>How to make it</h3><ol class="ticks steps">${list(m.steps, 's')}</ol></section>` : ''}
+${m.note ? `<p class="note">${esc(m.note)}</p>` : ''}
+<div class="acts"><button class="cancel fav" data-fav="${esc(m.id)}" aria-pressed="${fav}"${store ? '' : ' disabled'}>${HEART}Favorite</button><button class="cancel" data-edit${store ? '' : ' disabled'}>Change this meal</button><button class="cancel" data-reset${done.length ? '' : ' hidden'}>Clear ticks</button></div>`;
+}
+/* The address names the open meal, so the phone's back button returns to the menu. */
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1)), was = shown;
+  const open = !!find(id);
+  if (open && narrow.matches && !document.body.classList.contains('cooking')) scrolled = scrollY;
+  shown = open ? id : narrow.matches ? '' : was || all()[0]?.id || '';
+  document.body.classList.toggle('cooking', open);
+  render();
+  if (narrow.matches) scrollTo(0, open ? 0 : scrolled); else if (shown !== was) $('desk').scrollTop = 0;
+}
+const leave = () => { shown = ''; location.hash = ''; route(); };
+const go = id => { if (location.hash.slice(1) === id) route(); else location.hash = id; };
+function keepTicks() { try { localStorage.setItem(TICKS, JSON.stringify(ticks)); } catch {} }
+function toast(text, undo) {
+  $('tt').textContent = text; undoFn = undo; $('undo').hidden = !undo; $('toast').hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, undo ? 8000 : 4000);
+}
+
+/* The form */
+$('f-when').innerHTML = Object.entries(WHEN).map(([k, v]) => `<label><input type="checkbox" value="${k}"><span>${v}</span></label>`).join('');
+$('f-art').innerHTML = Object.entries(ART).map(([k, v]) => `<label title="${v[0]}"><input type="radio" name="art" value="${k}" aria-label="${v[0]}"><span>${draw(k)}</span></label>`).join('');
+const draft = () => ({ name: $('f-name').value.trim(), when: [...$('f-when').querySelectorAll(':checked')].map(e => e.value), kcal: $('f-kcal').value, protein: $('f-protein').value, need: lines($('f-need').value), steps: lines($('f-steps').value), note: $('f-note').value.trim(), art: $('f-art').querySelector(':checked')?.value || 'pot' });
+function openForm(id, d) {
+  editing = id; $('dh').textContent = id ? 'Change this meal' : 'Add a meal'; $('del').hidden = !id; $('err').hidden = true;
+  $('f-name').value = d.name; $('f-kcal').value = d.kcal; $('f-protein').value = d.protein; $('f-need').value = d.need.join('\n'); $('f-steps').value = d.steps.join('\n'); $('f-note').value = d.note;
+  $('f-when').querySelectorAll('input').forEach(e => e.checked = d.when.includes(e.value));
+  $('f-art').querySelectorAll('input').forEach(e => e.checked = e.value === d.art);
+  if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0;
+}
+const BLANK = { name: '', when: ['dinner'], kcal: '', protein: '', need: [], steps: [], note: '', art: 'pot' };
+const wrong = (text, field) => { $('err').textContent = text; $('err').hidden = false; $(field).focus(); };
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const d = draft();
+  if (!d.name) return wrong('Give the meal a name.', 'f-name');
+  if (!d.when.length) { wrong('Choose what the meal is good for.', 'f-name'); return $('f-when').querySelector('input').focus(); }
+  if (!d.need.length && !d.steps.length) return wrong('Add an ingredient or a step.', 'f-need');
+  const old = editing && find(editing), id = editing || newId();
+  /* Ticks count lines, so they only stay when the lines did. */
+  if (old && JSON.stringify([old.need, old.steps]) !== JSON.stringify([d.need, d.steps])) { delete ticks[id]; keepTicks(); }
+  put(clean(id, { ...d, added: old ? old.added : Date.now() }));
+  $('dlg').close(); toast(old ? `Saved ${d.name}.` : `Added ${d.name}.`); render(); go(id);
+};
+$('del').onclick = () => {
+  const id = editing, m = find(id), before = saved.get(id), own = !MEALS.some(x => x.id === id);
+  own ? drop(id) : put({ id, gone: true });
+  $('dlg').close(); leave();
+  toast(`Deleted ${m.name}.`, () => { before ? put(before) : drop(id); go(id); render(); });
+};
+
+/* Adding by pasting. A recipe with the name of a meal that is already here replaces it. */
+const newId = () => 'meal-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const named = name => all().find(m => m.name.toLowerCase() === name.toLowerCase());
+const amount = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+let found = [];
+function readPaste() {
+  const text = $('p-text').value;
+  found = readRecipes(text);
+  $('p-found').innerHTML = found.map(r => `<div class="found">${draw(r.art)}<div><strong>${esc(r.name || 'Recipe without a name')}</strong><small>${sizes(r)}</small><small>${amount(r.need.length, 'ingredient')}, ${amount(r.steps.length, 'step')}${named(r.name) ? '. Replaces the one you have.' : ''}</small></div></div>`).join('')
+    || (text.trim() ? '<p>No recipe found yet. The text needs a list of ingredients or numbered steps.</p>' : '');
+  $('p-add').disabled = !found.length; $('p-add').textContent = found.length > 1 ? `Add ${found.length} meals` : 'Add meal';
+}
+function openPaste(text) { $('p-text').value = text; readPaste(); if (!$('paste').open) $('paste').showModal(); $('p-text').focus(); }
+$('p-text').oninput = readPaste;
+$('pasteform').onsubmit = e => {
+  e.preventDefault(); if (!found.length || !store) return;
+  /* One paste may name the same meal twice, so each name is looked up as it is added. */
+  const undo = found.map((r, i) => {
+    const old = r.name && named(r.name), id = old ? old.id : newId(), before = saved.get(id);
+    delete ticks[id]; put(clean(id, { ...r, name: r.name || 'New meal', added: old ? old.added : Date.now() + i }));
+    return { id, before };
+  });
+  keepTicks(); $('paste').close(); tab = 'all'; $('q').value = '';
+  toast(undo.length > 1 ? `Added ${undo.length} meals.` : `Added ${find(undo[0].id).name}.`, () => {
+    for (const { id, before } of undo.reverse()) before ? put(before) : drop(id);
+    find(shown) ? render() : leave();
+  });
+  render(); if (undo.length === 1) go(undo[0].id);
+};
+$('p-hand').onclick = () => { const r = found[0]; $('paste').close(); openForm(null, r ? { ...r, kcal: r.kcal || '', protein: r.protein || '' } : BLANK); };
+$('add').onclick = () => openPaste('');
+$('back').onclick = () => { for (const m of MEALS) if (saved.get(m.id)?.gone) drop(m.id); render(); toast('The original meals are back.'); };
+$('undo').onclick = () => { $('toast').hidden = true; undoFn?.(); };
+$('q').oninput = $('sort').onchange = renderMenu;
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('close' in d) b.closest('dialog').close();
+  if (d.pick) go(d.pick);
+  if (d.tab) { tab = d.tab; renderMenu(); $('tabs').querySelector(`[data-tab=${tab}]`).focus(); }
+  if ('all' in d) { tab = 'all'; $('q').value = ''; renderMenu(); }
+  if ('home' in d) location.hash = '';
+  if ('edit' in d) { const m = find(shown); openForm(shown, { ...m, kcal: m.kcal || '', protein: m.protein || '' }); }
+  if ('reset' in d) { delete ticks[shown]; keepTicks(); renderRecipe(); }
+  if (d.fav && store) {
+    const inDesk = $('desk').contains(b);
+    favs.has(d.fav) ? favs.delete(d.fav) : favs.add(d.fav); keep(() => store.prefs()); render();
+    [...document.querySelectorAll('[data-fav]')].find(x => x.dataset.fav === d.fav && $('desk').contains(x) === inDesk)?.focus();
+  }
+});
+$('desk').addEventListener('change', e => {
+  const k = e.target.dataset.tick; if (!k) return;
+  const s = new Set(ticks[shown]); e.target.checked ? s.add(k) : s.delete(k);
+  s.size ? ticks[shown] = [...s] : delete ticks[shown];
+  keepTicks(); $('desk').querySelector('[data-reset]').hidden = !s.size;
+});
+addEventListener('hashchange', route); narrow.addEventListener('change', route);
+
+/* Keeps an open form when a new version of the page arrives. */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => $('dlg').open ? { editing, d: draft() } : $('paste').open ? { text: $('p-text').value } : {});
+const restore = d => { if (d?.d) openForm(d.editing, d.d); else if (typeof d?.text === 'string') openPaste(d.text); };
+route();
+hot?.ready ? hot.ready(restore) : restore(hot?.data);
+boot().then(() => { if (location.hash && !document.body.classList.contains('cooking')) route(); });
+}
