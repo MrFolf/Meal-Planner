@@ -12,6 +12,9 @@ const readRecipes = (() => {
   const kcalIn = t => pull(t, [new RegExp(RANGE + '\\s*(?:kcal|calories|cals?)\\b', 'i'), new RegExp('\\b(?:calories|kcal|energy)\\s*(?:\\(kcal\\))?\\s*[:|=]?\\s*(?:about|around|roughly|~|≈)?\\s*' + RANGE, 'i')]);
   const proteinIn = t => pull(t, [new RegExp(RANGE + '\\s*g(?:rams)?\\s*(?:of\\s+)?protein\\b', 'i'), new RegExp('\\bprotein\\s*(?:\\(g\\))?\\s*[:|=]\\s*(?:about|around|roughly|~|≈)?\\s*' + RANGE, 'i')]);
 
+  const macroIn = w => t => { const m = new RegExp(`${N}\\s*g(?:rams)?\\s*(?:of\\s+)?(?:${w})\\b|\\b(?:${w})\\s*(?:\\(g\\))?\\s*[:|=]\\s*(?:about|around|roughly|~|≈)?\\s*${N}`, 'i').exec(t); return m ? Math.round(num(m[1] || m[2])) : null; };
+  const carbsIn = macroIn('carbs?|carbohydrates?'), fatIn = macroIn('fats?');
+
   /* "90 g pasta, 25 g pesto (any, not pistachio)" becomes two ingredients. */
   function split(s) {
     const out = ['']; let deep = 0;
@@ -64,11 +67,12 @@ const readRecipes = (() => {
     const facts = ls.filter(l => !need.includes(l.text)).map(l => l.text);
     const rank = [...facts.filter(t => /total/i.test(t)), ...facts.filter(t => kcalIn(t) && proteinIn(t)), ...facts];
     const first = f => { for (const t of rank) { const n = f(t); if (n) return n; } return 0; };
+    const maybe = f => rank.map(f).find(n => n !== null) ?? null;
     const name = at < 0 ? '' : title(ls[at]);
     const about = ls.filter((l, i) => i === at || ABOUT.test(l.text)).map(l => l.text).join(' ').toLowerCase();
     const when = ['breakfast', 'lunch', 'dinner'].filter(w => about.includes(w));
     if (!when.length) when.push(...(/\b(oats?|oatmeal|porridge|pancakes?|omelette|scrambled|granola)\b/i.test(name) ? ['breakfast'] : ['lunch', 'dinner']));
-    return { name, when, kcal: first(kcalIn), protein: first(proteinIn), need, steps, note: note.join('\n'), art: picture(name) };
+    return { name, when, kcal: first(kcalIn), protein: first(proteinIn), carbs: maybe(carbsIn), fat: maybe(fatIn), need, steps, note: note.join('\n'), art: picture(name) };
   }
   const PICTURES = [['burger', /burger/i], ['wraps', /wrap|burrito|tortilla|taco|quesadilla|kebab|shaorma|shawarma/i], ['salad', /salad/i], ['pasta', /pasta|spaghetti|noodle|lasagn|penne|macaroni|mac and cheese|carbonara|bolognese/i], ['jar', /oats|oatmeal|porridge|yogh?urt|smoothie|shake|pudding|granola/i], ['rice', /rice|curry|chill?i|risotto|bowl/i], ['toast', /toast|sandwich|egg|bagel|omelette/i]];
   const picture = name => PICTURES.find(p => p[1].test(name))?.[0] || 'pot';

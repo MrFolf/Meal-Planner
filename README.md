@@ -6,11 +6,15 @@ Open `index.html` in a browser. It shows every meal with its calories, protein, 
 |---|---|
 | `meals.js` | The original meals |
 | `art.js` | The drawings |
+| `foods.js` | What foods hold per 100 g, from the USDA nutrient database (release 28), and typical weights of a piece, slice, tablespoon or tin |
+| `calc.js` | Works out calories, protein, carbs and fat from the ingredients. `calc.test.js` has its tests |
 | `paste.js` | Turns pasted text into recipes. `paste.test.js` has its tests: run `node --test` |
 | `app.js` | Search, the recipe, ticks, favorites, and adding or changing meals |
 | `style.css` | The look, based on Little Library |
 | `fonts/` | Literata and Hanken Grotesk, with their licenses |
 
 To add a meal, press **Add a meal** and paste a recipe as text, such as an answer from Claude. The whole answer can go in, also with several recipes.
+
+Calories, protein, carbs and fat are worked out from the ingredients. Numbers typed by hand, or given in the pasted recipe, stay. For an exact product, write its label in the ingredient: `250 g yogurt (per 100 g: 63 kcal, 10 g protein, 4 g carbs, 0.2 g fat)`.
 
 There is nothing to build. Meals you add or change are stored in the browser you use, not in these files.

@@ -6,6 +6,7 @@ const KEY = 'meals-v1', TICKS = 'meals-ticks', PREFS = '_meals', WHEN = { breakf
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
 const int = v => Math.min(9999, Math.max(0, Math.round(+v || 0)));
+const some = v => v === null || v === undefined || v === '' ? null : int(v);
 const texts = a => Array.isArray(a) ? a.filter(x => typeof x === 'string') : [];
 const draw = a => `<svg viewBox="0 0 160 110" aria-hidden="true">${(ART[a] || ART.pot)[1]}</svg>`;
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.500 3 8.500A4.700 4.700 0 0 1 12 6.500 4.700 4.700 0 0 1 21 8.500C21 14.500 12 20 12 20z"/></svg>';
@@ -15,7 +16,7 @@ let saved = new Map(), favs = new Set(), store = null, tab = 'all', shown = '', 
 try { const t = JSON.parse(localStorage.getItem(TICKS)); if (t && typeof t === 'object') ticks = t; } catch {}
 
 /* Stored data may be old or damaged, so every field is checked. */
-const clean = (id, d) => d.gone ? { id, gone: true } : { id, name: String(d.name || 'Untitled'), when: texts(d.when).filter(w => WHEN[w]), kcal: int(d.kcal), protein: int(d.protein), art: Object.hasOwn(ART, d.art) ? d.art : 'pot', need: texts(d.need), steps: texts(d.steps), note: String(d.note || ''), added: +d.added || 0 };
+const clean = (id, d) => d.gone ? { id, gone: true } : { id, name: String(d.name || 'Untitled'), when: texts(d.when).filter(w => WHEN[w]), kcal: int(d.kcal), protein: int(d.protein), carbs: some(d.carbs), fat: some(d.fat), art: Object.hasOwn(ART, d.art) ? d.art : 'pot', need: texts(d.need), steps: texts(d.steps), note: String(d.note || ''), added: +d.added || 0 };
 const all = () => [...MEALS.map(m => saved.get(m.id) || m), ...[...saved.values()].filter(s => !MEALS.some(m => m.id === s.id)).sort((a, b) => a.added - b.added)].filter(m => !m.gone);
 const find = id => all().find(m => m.id === id);
 
@@ -56,6 +57,8 @@ async function boot() {
 
 /* Drawing */
 const sizes = m => [m.kcal && `${m.kcal} kcal`, m.protein && `${m.protein} g protein`].filter(Boolean).join(', ') || 'No calories set';
+/* Meals saved before the app knew carbs and fat get them from their ingredients. */
+function macros(m) { const c = countMeal(m.need); return { carbs: m.carbs ?? (c.any ? c.carbs : null), fat: m.fat ?? (c.any ? c.fat : null) }; }
 const inTab = (m, t) => t === 'all' || (t === 'favorites' ? favs.has(m.id) : m.when.includes(t));
 function render() { renderMenu(); renderRecipe(); }
 function renderMenu() {
@@ -74,10 +77,11 @@ const tile = m => `<div class="meal"><button class="pick" data-pick="${esc(m.id)
 function renderRecipe() {
   const m = find(shown), box = $('desk');
   if (!m) { box.innerHTML = '<h2>Pick a meal to see how it’s made.</h2>'; return; }
+  const grams = [['protein', m.protein || null], ...Object.entries(macros(m))].filter(([, v]) => v !== null);
   const done = ticks[m.id] || [], fav = favs.has(m.id);
   const list = (a, k) => a.map((t, i) => `<li><label><input type="checkbox" data-tick="${k + i}"${done.includes(k + i) ? ' checked' : ''}><span>${esc(t)}</span></label></li>`).join('');
   box.innerHTML = `<button class="cancel home" data-home>All meals</button><div class="art">${draw(m.art)}</div><h2>${esc(m.name)}</h2>
-<p class="facts">${m.kcal ? `<span><b>${m.kcal}</b>kcal</span>` : ''}${m.protein ? `<span><b>${m.protein} g</b>protein</span>` : ''}${m.kcal || m.protein ? '' : 'No calories set'}</p>
+<p class="facts">${m.kcal ? `<span><b>${m.kcal}</b>kcal</span>` : ''}${grams.map(([k, v]) => `<span><b>${v} g</b>${k}</span>`).join('')}${m.kcal || grams.length ? '' : 'No calories set'}</p>
 ${m.need.length ? `<section><h3>You need</h3><ul class="ticks">${list(m.need, 'n')}</ul></section>` : ''}${m.steps.length ? `<section><h3>How to make it</h3><ol class="ticks steps">${list(m.steps, 's')}</ol></section>` : ''}
 ${m.note ? `<p class="note">${esc(m.note)}</p>` : ''}
 <div class="acts"><button class="cancel fav" data-fav="${esc(m.id)}" aria-pressed="${fav}"${store ? '' : ' disabled'}>${HEART}Favorite</button><button class="cancel" data-edit${store ? '' : ' disabled'}>Change this meal</button><button class="cancel" data-reset${done.length ? '' : ' hidden'}>Clear ticks</button></div>`;
@@ -103,15 +107,32 @@ function toast(text, undo) {
 /* The form */
 $('f-when').innerHTML = Object.entries(WHEN).map(([k, v]) => `<label><input type="checkbox" value="${k}"><span>${v}</span></label>`).join('');
 $('f-art').innerHTML = Object.entries(ART).map(([k, v]) => `<label title="${v[0]}"><input type="radio" name="art" value="${k}" aria-label="${v[0]}"><span>${draw(k)}</span></label>`).join('');
-const draft = () => ({ name: $('f-name').value.trim(), when: [...$('f-when').querySelectorAll(':checked')].map(e => e.value), kcal: $('f-kcal').value, protein: $('f-protein').value, need: lines($('f-need').value), steps: lines($('f-steps').value), note: $('f-note').value.trim(), art: $('f-art').querySelector(':checked')?.value || 'pot' });
+const NUMBERS = ['kcal', 'protein', 'carbs', 'fat'];
+/* Numbers typed by hand stay. The others follow the ingredients. */
+let typed = new Set();
+const missed = c => c.missing.map(l => l.state === 'weight' ? `${l.text.trim()} (add a weight)` : l.text.trim()).join(', ');
+function showCount(fill) {
+  const c = countMeal(lines($('f-need').value));
+  if (fill && (c.any || !lines($('f-need').value).length)) for (const k of NUMBERS) if (!typed.has(k)) $('f-' + k).value = c.any ? c[k] : '';
+  const same = NUMBERS.every(k => $('f-' + k).value === String(c[k]));
+  $('f-calc').innerHTML = (c.any ? `<p><strong>From the ingredients:</strong> ${c.kcal} kcal, ${c.protein} g protein, ${c.carbs} g carbs, ${c.fat} g fat</p>` : '')
+    + (c.missing.length ? `<p>Not counted: ${esc(missed(c))}</p>` : '')
+    + (c.any && !same ? '<button type="button" class="cancel" data-use>Use these numbers</button>' : '')
+    + (c.any ? `<ul>${c.lines.filter(l => l.state === 'counted').map(l => `<li><span>${esc(l.text)}</span><b>${Math.round(l.kcal)} kcal, ${Math.round(l.protein)} g protein</b></li>`).join('')}</ul>` : '');
+}
+$('f-need').oninput = () => showCount(true);
+for (const k of NUMBERS) $('f-' + k).oninput = e => { e.target.value ? typed.add(k) : typed.delete(k); showCount(false); };
+const draft = () => ({ name: $('f-name').value.trim(), when: [...$('f-when').querySelectorAll(':checked')].map(e => e.value), ...Object.fromEntries(NUMBERS.map(k => [k, $('f-' + k).value])), need: lines($('f-need').value), steps: lines($('f-steps').value), note: $('f-note').value.trim(), art: $('f-art').querySelector(':checked')?.value || 'pot' });
 function openForm(id, d) {
   editing = id; $('dh').textContent = id ? 'Change this meal' : 'Add a meal'; $('del').hidden = !id; $('err').hidden = true;
-  $('f-name').value = d.name; $('f-kcal').value = d.kcal; $('f-protein').value = d.protein; $('f-need').value = d.need.join('\n'); $('f-steps').value = d.steps.join('\n'); $('f-note').value = d.note;
+  $('f-name').value = d.name; for (const k of NUMBERS) $('f-' + k).value = d[k] ?? '';
+  $('f-need').value = d.need.join('\n'); $('f-steps').value = d.steps.join('\n'); $('f-note').value = d.note;
   $('f-when').querySelectorAll('input').forEach(e => e.checked = d.when.includes(e.value));
   $('f-art').querySelectorAll('input').forEach(e => e.checked = e.value === d.art);
+  const c = countMeal(d.need); typed = new Set(NUMBERS.filter(k => $('f-' + k).value !== '' && !(c.any && +$('f-' + k).value === c[k]))); showCount(!id);
   if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0;
 }
-const BLANK = { name: '', when: ['dinner'], kcal: '', protein: '', need: [], steps: [], note: '', art: 'pot' };
+const BLANK = { name: '', when: ['dinner'], kcal: '', protein: '', carbs: '', fat: '', need: [], steps: [], note: '', art: 'pot' };
 const wrong = (text, field) => { $('err').textContent = text; $('err').hidden = false; $(field).focus(); };
 $('form').onsubmit = e => {
   e.preventDefault();
@@ -139,8 +160,13 @@ const amount = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let found = [];
 function readPaste() {
   const text = $('p-text').value;
-  found = readRecipes(text);
-  $('p-found').innerHTML = found.map(r => `<div class="found">${draw(r.art)}<div><strong>${esc(r.name || 'Recipe without a name')}</strong><small>${sizes(r)}</small><small>${amount(r.need.length, 'ingredient')}, ${amount(r.steps.length, 'step')}${named(r.name) ? '. Replaces the one you have.' : ''}</small></div></div>`).join('')
+  found = readRecipes(text).map(r => {
+    const c = countMeal(r.need), own = !!r.kcal, m = { ...r };
+    if (c.any) for (const k of NUMBERS) m[k] = own ? m[k] || (m[k] === 0 && k !== 'protein' ? 0 : c[k]) : c[k];
+    return { m, say: c.any && !own ? `Worked out from the ingredients.${c.missing.length ? ' Not counted: ' + missed(c) : ''}` : '' };
+  });
+  const says = found.map(f => f.say); found = found.map(f => f.m);
+  $('p-found').innerHTML = found.map((r, i) => `<div class="found">${draw(r.art)}<div><strong>${esc(r.name || 'Recipe without a name')}</strong><small>${sizes(r)}${r.carbs !== null ? `, ${r.carbs} g carbs` : ''}${r.fat !== null ? `, ${r.fat} g fat` : ''}</small>${says[i] ? `<small>${esc(says[i])}</small>` : ''}<small>${amount(r.need.length, 'ingredient')}, ${amount(r.steps.length, 'step')}${named(r.name) ? '. Replaces the one you have.' : ''}</small></div></div>`).join('')
     || (text.trim() ? '<p>No recipe found yet. The text needs a list of ingredients or numbered steps.</p>' : '');
   $('p-add').disabled = !found.length; $('p-add').textContent = found.length > 1 ? `Add ${found.length} meals` : 'Add meal';
 }
@@ -170,11 +196,12 @@ $('q').oninput = $('sort').onchange = renderMenu;
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if ('close' in d) b.closest('dialog').close();
+  if ('use' in d) { typed.clear(); showCount(true); $('f-kcal').focus(); }
   if (d.pick) go(d.pick);
   if (d.tab) { tab = d.tab; renderMenu(); $('tabs').querySelector(`[data-tab=${tab}]`).focus(); }
   if ('all' in d) { tab = 'all'; $('q').value = ''; renderMenu(); }
   if ('home' in d) location.hash = '';
-  if ('edit' in d) { const m = find(shown); openForm(shown, { ...m, kcal: m.kcal || '', protein: m.protein || '' }); }
+  if ('edit' in d) { const m = find(shown); openForm(shown, { ...m, ...macros(m), kcal: m.kcal || '', protein: m.protein || '' }); }
   if ('reset' in d) { delete ticks[shown]; keepTicks(); renderRecipe(); }
   if (d.fav && store) {
     const inDesk = $('desk').contains(b);

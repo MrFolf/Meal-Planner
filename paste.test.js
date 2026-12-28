@@ -8,7 +8,7 @@ test('a recipe in Markdown, with chat around it', () => {
 
 **Good for:** lunch or dinner
 **Calories:** about 1,050 kcal
-**Protein:** 62 g
+**Protein:** 62 g | **Carbs:** 90 g
 
 ### Ingredients
 - 200 g chicken breast
@@ -22,7 +22,7 @@ test('a recipe in Markdown, with chat around it', () => {
 **Tip:** Add lemon.
 
 Want me to make another one?`);
-  eq(r, [{ name: 'Greek chicken bowl', when: ['lunch', 'dinner'], kcal: 1050, protein: 62, need: ['200 g chicken breast', '80 g rice', '100 g high-protein yogurt'], steps: ['Cook the rice. Follow the packet.', 'Air fry the chicken at 190°C for 16 minutes.'], note: 'Add lemon.', art: 'rice' }]);
+  eq(r, [{ name: 'Greek chicken bowl', when: ['lunch', 'dinner'], kcal: 1050, protein: 62, carbs: 90, fat: null, need: ['200 g chicken breast', '80 g rice', '100 g high-protein yogurt'], steps: ['Cook the rice. Follow the packet.', 'Air fry the chicken at 190°C for 16 minutes.'], note: 'Add lemon.', art: 'rice' }]);
 });
 test('plain text that lost its bullets and numbers', () => {
   const [r] = read('Tomato soup\nAbout 320 kcal, 12 g protein\nIngredients\n400 g tomatoes\n1 onion\nMethod\nChop everything.\nSimmer for 20 minutes.');
