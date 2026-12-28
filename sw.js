@@ -1,7 +1,7 @@
 /* Keeps a copy of the website in the browser, so the app opens without internet.
    With internet the newest page is used, and the copy is replaced by it. Meals are not stored here. */
 const OURS='home-cooked-meals-',CACHE=OURS+'1',HOME=new URL('./',location).href;
-const FILES=[HOME,'style.css','app.js','meals.js','art.js','foods.js','calc.js','paste.js','manifest.webmanifest','icon-192.png','icon-512.png',
+const FILES=[HOME,'style.css','app.js','meals.js','art.js','foods.js','calc.js','paste.js','me.js','manifest.webmanifest','icon-192.png','icon-512.png',
   'fonts/literata.woff2','fonts/literata-ext.woff2','fonts/hanken.woff2','fonts/hanken-ext.woff2'].map(f=>new URL(f,HOME).href);
 const PATIENCE=4000;   // how long a slow connection may take before the copy is shown
 

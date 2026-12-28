@@ -2,7 +2,7 @@
    changes and favorites are stored: privately to your account on claude.ai, or in this browser when opened as a file. */
 {
 const $ = i => document.getElementById(i);
-const KEY = 'meals-v1', TICKS = 'meals-ticks', PREFS = '_meals', WHEN = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+const KEY = 'meals-v1', TICKS = 'meals-ticks', ME = 'meals-me', PREFS = '_meals', WHEN = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
 const int = v => Math.min(9999, Math.max(0, Math.round(+v || 0)));
@@ -13,6 +13,8 @@ const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.
 const narrow = matchMedia('(max-width:860px)');
 
 let saved = new Map(), favs = new Set(), store = null, tab = 'all', shown = '', editing = null, undoFn = null, toastT, ticks = {}, scrolled = 0;
+let me = Me.clean(), panel = '', landed = false;
+try { me = Me.clean(JSON.parse(localStorage.getItem(ME))); } catch {}
 try { const t = JSON.parse(localStorage.getItem(TICKS)); if (t && typeof t === 'object') ticks = t; } catch {}
 
 /* Stored data may be old or damaged, so every field is checked. */
@@ -23,13 +25,21 @@ const find = id => all().find(m => m.id === id);
 /* Storage */
 const local = {
   write() { localStorage.setItem(KEY, JSON.stringify({ meals: [...saved.values()], favs: [...favs] })); },
-  async set() { this.write(); }, async del() { this.write(); }, async prefs() { this.write(); }
+  async set() { this.write(); }, async del() { this.write(); }, async prefs() { this.write(); localStorage.setItem(ME, JSON.stringify(me)); }
 };
 function useLocal() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { saved = new Map(d.meals.map(m => [m.id, clean(m.id, m)])); favs = new Set(texts(d.favs)); } } catch {}
   ready(local);
 }
-function ready(s) { store = s; $('add').disabled = $('move').disabled = false; render(); }
+function ready(s) { store = s; $('add').disabled = $('move').disabled = false; dress(); land(); render(); if (panel) drawPanel(); }
+/* Puts the chosen colors and parts on the page. */
+function dress() {
+  const s = me.settings, d = document.documentElement.dataset, put = (k, v) => v ? d[k] = v : delete d[k];
+  put('look', s.theme); put('accent', s.accent); put('hidden', s.hidden.join(' ')); put('still', s.motion ? '' : 'yes');
+  document.querySelector('[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
+}
+/* The first time the meals show, the chosen tab is open and sorted the chosen way. */
+function land() { if (landed) return; landed = true; tab = me.settings.home; $('sort').value = me.settings.sort; }
 let queue = Promise.resolve(), waiting = 0;
 function keep(job) {
   waiting++;
@@ -45,12 +55,15 @@ async function boot() {
   const path = 'data/users/' + uid;
   const cloud = {
     set: ({ id, ...d }) => db.doc(path + '/' + id).set(d), del: id => db.doc(path + '/' + id).delete(),
-    prefs: () => db.doc(path + '/' + PREFS).set({ favs: [...favs] })
+    prefs: () => db.doc(path + '/' + PREFS).set({ favs: [...favs], me })
   };
   db.collection(path).onSnapshot(s => {
     if (waiting || (s.metadata?.fromCache && !s.docs.length)) return;
     saved = new Map(); favs = new Set();
     for (const d of s.docs) d.id === PREFS ? favs = new Set(texts(d.data().favs)) : saved.set(d.id, clean(d.id, d.data()));
+    const mine = s.docs.find(d => d.id === PREFS)?.data().me;
+    /* The copy in this browser only puts the right colors on sooner next time. */
+    if (mine) { me = Me.clean(mine); try { localStorage.setItem(ME, JSON.stringify(me)); } catch {} }
     ready(cloud);
   }, () => { if (!store) toast('Your own meals could not be loaded. Reload the page to try again.'); });
 }
@@ -60,7 +73,8 @@ const sizes = m => [m.kcal && `${m.kcal} kcal`, m.protein && `${m.protein} g pro
 /* Meals saved before the app knew carbs and fat get them from their ingredients. */
 function macros(m) { const c = countMeal(m.need); return { carbs: m.carbs ?? (c.any ? c.carbs : null), fat: m.fat ?? (c.any ? c.fat : null) }; }
 const inTab = (m, t) => t === 'all' || (t === 'favorites' ? favs.has(m.id) : m.when.includes(t));
-function render() { renderMenu(); renderRecipe(); }
+function render() { renderMenu(); renderRecipe(); renderMe(); }
+function renderMe() { $('face').innerHTML = Me.picture(me); $('who').textContent = Me.name(me); $('where').textContent = Me.status(me, all().length); }
 function renderMenu() {
   const list = all(), q = $('q').value.trim().toLowerCase(), sort = $('sort').value;
   $('tabs').innerHTML = Object.entries({ all: 'All', ...WHEN, favorites: 'Favorites' }).map(([k, v]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${v}<span>${list.filter(m => inTab(m, k)).length}</span></button>`).join('');
@@ -84,7 +98,7 @@ function renderRecipe() {
 <p class="facts">${m.kcal ? `<span><b>${m.kcal}</b>kcal</span>` : ''}${grams.map(([k, v]) => `<span><b>${v} g</b>${k}</span>`).join('')}${m.kcal || grams.length ? '' : 'No calories set'}</p>
 ${m.need.length ? `<section><h3>You need</h3><ul class="ticks">${list(m.need, 'n')}</ul></section>` : ''}${m.steps.length ? `<section><h3>How to make it</h3><ol class="ticks steps">${list(m.steps, 's')}</ol></section>` : ''}
 ${m.note ? `<p class="note">${esc(m.note)}</p>` : ''}
-<div class="acts"><button class="cancel fav" data-fav="${esc(m.id)}" aria-pressed="${fav}"${store ? '' : ' disabled'}>${HEART}Favorite</button><button class="cancel" data-edit${store ? '' : ' disabled'}>Change this meal</button><button class="cancel" data-reset${done.length ? '' : ' hidden'}>Clear ticks</button></div>`;
+<div class="acts"><button class="cooked" data-cooked${store ? '' : ' disabled'}>Cooked it</button><button class="cancel fav" data-fav="${esc(m.id)}" aria-pressed="${fav}"${store ? '' : ' disabled'}>${HEART}Favorite</button><button class="cancel" data-edit${store ? '' : ' disabled'}>Change this meal</button><button class="cancel" data-reset${done.length ? '' : ' hidden'}>Clear ticks</button></div>`;
 }
 /* The address names the open meal, so the phone's back button returns to the menu. */
 function route() {
@@ -201,6 +215,9 @@ document.addEventListener('click', e => {
   if (d.tab) { tab = d.tab; renderMenu(); $('tabs').querySelector(`[data-tab=${tab}]`).focus(); }
   if ('all' in d) { tab = 'all'; $('q').value = ''; renderMenu(); }
   if ('home' in d) location.hash = '';
+  if (d.open) openPanel(d.open);
+  if (d.visit) { b.closest('dialog').close(); go(d.visit); }
+  if ('cooked' in d) cooked();
   if ('edit' in d) { const m = find(shown); openForm(shown, { ...m, ...macros(m), kcal: m.kcal || '', protein: m.protein || '' }); }
   if ('reset' in d) { delete ticks[shown]; keepTicks(); renderRecipe(); }
   if (d.fav && store) {
@@ -217,9 +234,48 @@ $('desk').addEventListener('change', e => {
 });
 addEventListener('hashchange', route); narrow.addEventListener('change', route);
 
+/* The profile and settings panels. Every change shows and saves at once. */
+function drawPanel() {
+  const at = document.activeElement?.id;
+  if (panel === 'profile') { $('me-panel').innerHTML = Me.drawProfile(me, all(), [...favs].map(find).filter(Boolean), draw); $('nopicture').hidden = !me.profile.picture; }
+  else $('set-panel').innerHTML = Me.drawSettings(me);
+  if (at?.startsWith('s-')) $(at)?.focus();
+}
+function openPanel(name) { panel = name; $('picnote').hidden = true; drawPanel(); $(name).showModal(); $(name).scrollTop = 0; }
+function choose(name, value) {
+  if (!store) return;
+  me = Me.set(me, name, value);
+  if (name === 'sort') $('sort').value = me.settings.sort;
+  dress(); keep(() => store.prefs()); render(); if (panel) drawPanel();
+}
+for (const p of ['me-panel', 'set-panel']) $(p).addEventListener('change', e => {
+  const f = e.target, value = f.type === 'checkbox' ? f.checked : f.value;
+  setTimeout(() => choose(f.name, value));   // after Tab has moved to the next field
+});
+for (const p of ['profile', 'settings']) $(p).addEventListener('close', () => panel = '');
+$('upload').onclick = () => $('file').click();
+$('nopicture').onclick = () => choose('picture', '');
+/* An uploaded picture is cut to a square and made small, so it saves and loads quickly. */
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try {
+    const pic = await createImageBitmap(f), side = Math.min(pic.width, pic.height), c = document.createElement('canvas'); c.width = c.height = 192;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 192, 192); x.imageSmoothingQuality = 'high';
+    x.drawImage(pic, (pic.width - side) / 2, (pic.height - side) / 2, side, side, 0, 0, 192, 192);
+    $('picnote').hidden = true; choose('picture', c.toDataURL('image/jpeg', .86));
+  } catch { $('picnote').textContent = 'That file could not be read as a picture. Try a JPG or PNG.'; $('picnote').hidden = false; }
+};
+/* Counts the meal as cooked, and clears its ticks for the next time. */
+function cooked() {
+  const id = shown, line = `${Date.now()} ${id}`, before = ticks[id], again = () => { keepTicks(); keep(() => store.prefs()); render(); };
+  me.cooked.push(line); delete ticks[id]; again();
+  toast(`${find(id).name} counted as cooked.`, () => { me.cooked = me.cooked.filter(c => c !== line); if (before) ticks[id] = before; again(); });
+}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', dress);
+
 /* Backups. On claude.ai a page may not save files, so only the text is offered there. */
 const inClaude = !!window.claude?.use;
-const backup = () => JSON.stringify({ app: 'home-cooked-meals', meals: [...saved.values()], favs: [...favs] });
+const backup = () => JSON.stringify({ app: 'home-cooked-meals', meals: [...saved.values()], favs: [...favs], me });
 const say = t => $('mverr').textContent = t;
 function restoreFrom(text) {
   let d; try { d = JSON.parse(text); } catch {}
@@ -227,7 +283,9 @@ function restoreFrom(text) {
   const good = d.meals.filter(m => m && /^[\w-]{1,80}$/.test(m.id) && m.id !== PREFS);
   for (const m of good) { delete ticks[m.id]; put(clean(m.id, m)); }
   for (const f of texts(d.favs)) favs.add(f);
-  keep(() => store.prefs()); keepTicks(); $('mv').close(); route(); toast('Your backup is restored.');
+  /* Meals cooked on this device stay counted too. */
+  if (d.me) me = Me.clean({ ...d.me, cooked: [...new Set([...me.cooked, ...Me.clean(d.me).cooked])].sort((a, b) => parseInt(a) - parseInt(b)) });
+  dress(); keep(() => store.prefs()); keepTicks(); $('mv').close(); $('settings').close(); route(); toast('Your backup is restored.');
 }
 $('move').onclick = () => { $('mv-text').value = backup(); say(''); $('savefile').hidden = inClaude; $('mv').showModal(); };
 $('savefile').onclick = () => {
@@ -247,17 +305,18 @@ if ('serviceWorker' in navigator && !inClaude && /^https?:$/.test(location.proto
   const guard = () => navigator.storage?.persist?.().catch(() => {});
   const iphone = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
   let offer = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('install').hidden = false; });
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('app').hidden = $('install').hidden = false; });
   addEventListener('appinstalled', () => { offer = null; $('install').hidden = true; guard(); });
   $('install').onclick = async () => { const o = offer; offer = null; $('install').hidden = true; await o?.prompt(); };
   if (matchMedia('(display-mode: standalone)').matches) guard();
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('offline').textContent = 'Ready to use without internet.' + (iphone ? ' To install it, press Share in Safari, then Add to Home Screen.' : ''); $('offline').hidden = false; }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('offline').textContent = 'Ready to use without internet.' + (iphone ? ' To install it, press Share in Safari, then Add to Home Screen.' : ''); $('app').hidden = false; }).catch(() => {});
 }
 
 /* Keeps an open form when a new version of the page arrives. */
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => $('dlg').open ? { editing, d: draft() } : $('paste').open ? { text: $('p-text').value } : {});
 const restore = d => { if (d?.d) openForm(d.editing, d.d); else if (typeof d?.text === 'string') openPaste(d.text); };
+dress();
 route();
 hot?.ready ? hot.ready(restore) : restore(hot?.data);
 boot().then(() => { if (location.hash && !document.body.classList.contains('cooking')) route(); });
