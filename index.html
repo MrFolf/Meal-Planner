@@ -16,7 +16,7 @@
   </div>
   <nav class="nav" id="tabs" aria-label="Kinds of meals"></nav>
   <div id="shelves"></div>
-  <footer><p>Each recipe makes one portion with no added oil. Weights are raw or dry. Calories, protein, carbs and fat are worked out from typical foods, so your own products can differ. Carbs are without fiber, as on European labels.</p><button class="cancel" id="back" hidden>Bring back the original meals</button></footer>
+  <footer><p>Each recipe makes one portion with no added oil. Weights are raw or dry. Calories, protein, carbs and fat are worked out from typical foods, so your own products can differ. Carbs are without fiber, as on European labels.</p><div class="foot"><button class="cancel" id="install" hidden>Install the app</button><button class="cancel" id="move" disabled>Back up or restore</button><button class="cancel" id="back" hidden>Bring back the original meals</button></div><p id="offline" role="status" hidden></p></footer>
 </main>
 </div>
 <dialog id="paste" aria-labelledby="ph"><form id="pasteform" novalidate>
@@ -38,6 +38,14 @@
   <fieldset><legend>Drawing</legend><div class="arts" id="f-art"></div></fieldset>
   <p id="err" role="alert" hidden></p>
   <div class="end"><button class="add-btn">Save meal</button><button type="button" class="cancel" data-close>Cancel</button><button type="button" class="cancel del" id="del">Delete meal</button></div>
+</form></dialog>
+<dialog id="mv" aria-labelledby="mh"><form id="mvform">
+  <div class="head"><h2 id="mh">Back up or restore</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
+  <p>A backup holds the meals you added or changed, and your favorites. Use it to bring them to another phone or computer. Restoring adds them to what is already there, and replaces a meal that has a copy in the backup.</p>
+  <div class="end"><button type="button" class="add-btn" id="savefile">Save a backup file</button><button type="button" class="cancel" id="openfile">Restore from a file</button><input type="file" id="backup" accept=".json,application/json" hidden></div>
+  <label>Or copy and paste it as text<textarea id="mv-text" rows="7" spellcheck="false"></textarea></label>
+  <p id="mverr" role="status"></p>
+  <div class="end"><button type="button" class="cancel" id="mv-copy">Copy text</button><button type="button" class="cancel" id="mv-paste">Restore from text</button></div>
 </form></dialog>
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
 <script src="meals.js"></script><script src="art.js"></script><script src="foods.js"></script><script src="calc.js"></script><script src="paste.js"></script><script src="app.js"></script>

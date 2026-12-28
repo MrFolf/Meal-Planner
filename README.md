@@ -10,6 +10,7 @@ Open `index.html` in a browser. It shows every meal with its calories, protein, 
 | `calc.js` | Works out calories, protein, carbs and fat from the ingredients. `calc.test.js` has its tests |
 | `paste.js` | Turns pasted text into recipes. `paste.test.js` has its tests: run `node --test` |
 | `app.js` | Search, the recipe, ticks, favorites, and adding or changing meals |
+| `sw.js`, `manifest.webmanifest`, `icon-*.png` | What the website needs to be installed and to open without internet |
 | `style.css` | The look, based on Little Library |
 | `fonts/` | Literata and Hanken Grotesk, with their licenses |
 

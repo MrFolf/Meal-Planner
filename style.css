@@ -46,7 +46,7 @@ header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-cont
 .heart{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;padding:12px;border-radius:9px}.heart svg,.fav svg{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2}.heart[aria-pressed=true] svg{fill:#c8543f;stroke:#c8543f}
 .fav{display:flex;align-items:center;gap:8px}.fav svg{stroke:currentColor}.fav[aria-pressed=true] svg{fill:currentColor}
 .empty{padding:36px 0;color:var(--muted)}.empty button{margin-top:12px;display:block;color:var(--ink)}
-footer{border-top:1px solid var(--line);padding-top:16px;font-size:14px;color:var(--muted)}footer p{max-width:68ch}footer button{margin-top:12px;color:var(--ink)}
+footer{border-top:1px solid var(--line);padding-top:16px;font-size:14px;color:var(--muted)}footer p{max-width:68ch}.foot{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0 10px;color:var(--ink)}
 
 /* The form slides in from the right */
 dialog{margin:0 0 0 auto;border:0;width:min(520px,100%);height:100dvh;max-width:none;max-height:none;padding:28px;background:var(--white);color:var(--ink);border-radius:18px 0 0 18px;overscroll-behavior:contain}

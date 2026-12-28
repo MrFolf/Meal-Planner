@@ -29,7 +29,7 @@ function useLocal() {
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { saved = new Map(d.meals.map(m => [m.id, clean(m.id, m)])); favs = new Set(texts(d.favs)); } } catch {}
   ready(local);
 }
-function ready(s) { store = s; $('add').disabled = false; render(); }
+function ready(s) { store = s; $('add').disabled = $('move').disabled = false; render(); }
 let queue = Promise.resolve(), waiting = 0;
 function keep(job) {
   waiting++;
@@ -216,6 +216,43 @@ $('desk').addEventListener('change', e => {
   keepTicks(); $('desk').querySelector('[data-reset]').hidden = !s.size;
 });
 addEventListener('hashchange', route); narrow.addEventListener('change', route);
+
+/* Backups. On claude.ai a page may not save files, so only the text is offered there. */
+const inClaude = !!window.claude?.use;
+const backup = () => JSON.stringify({ app: 'home-cooked-meals', meals: [...saved.values()], favs: [...favs] });
+const say = t => $('mverr').textContent = t;
+function restoreFrom(text) {
+  let d; try { d = JSON.parse(text); } catch {}
+  if (d?.app !== 'home-cooked-meals' || !Array.isArray(d.meals)) return say('That is not a backup from this app.');
+  const good = d.meals.filter(m => m && /^[\w-]{1,80}$/.test(m.id) && m.id !== PREFS);
+  for (const m of good) { delete ticks[m.id]; put(clean(m.id, m)); }
+  for (const f of texts(d.favs)) favs.add(f);
+  keep(() => store.prefs()); keepTicks(); $('mv').close(); route(); toast('Your backup is restored.');
+}
+$('move').onclick = () => { $('mv-text').value = backup(); say(''); $('savefile').hidden = inClaude; $('mv').showModal(); };
+$('savefile').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backup()], { type: 'application/json' }));
+  a.download = 'home-cooked-meals.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); say('Backup saved to your downloads.');
+};
+$('openfile').onclick = () => $('backup').click();
+$('backup').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) restoreFrom(await f.text()); };
+$('mv-copy').onclick = async () => { try { await navigator.clipboard.writeText($('mv-text').value); say('Copied.'); } catch { $('mv-text').select(); say('Press Ctrl+C to copy.'); } };
+$('mv-paste').onclick = () => restoreFrom($('mv-text').value);
+$('mvform').onsubmit = e => e.preventDefault();
+
+/* The website can be installed, and keeps a copy of itself so it opens without internet. A copy opened as a file does neither. */
+if ('serviceWorker' in navigator && !inClaude && /^https?:$/.test(location.protocol)) {
+  const link = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.append(l); };
+  link('manifest', 'manifest.webmanifest'); link('apple-touch-icon', 'icon-192.png');
+  const guard = () => navigator.storage?.persist?.().catch(() => {});
+  const iphone = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
+  let offer = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('install').hidden = false; });
+  addEventListener('appinstalled', () => { offer = null; $('install').hidden = true; guard(); });
+  $('install').onclick = async () => { const o = offer; offer = null; $('install').hidden = true; await o?.prompt(); };
+  if (matchMedia('(display-mode: standalone)').matches) guard();
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('offline').textContent = 'Ready to use without internet.' + (iphone ? ' To install it, press Share in Safari, then Add to Home Screen.' : ''); $('offline').hidden = false; }).catch(() => {});
+}
 
 /* Keeps an open form when a new version of the page arrives. */
 const hot = window.claude?.hot;
