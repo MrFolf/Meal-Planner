@@ -2,7 +2,7 @@
   "name": "Home-cooked meals",
   "short_name": "Meals",
   "description": "Home-cooked meals with their ingredients, calories, macros and cooking steps.",
-  "id": "./",
+  "id": "/Meal-Planner/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
