@@ -1,6 +1,8 @@
 # Home-cooked meals
 
-Open `index.html` in a browser. It shows every meal with its calories, protein, ingredients and cooking steps.
+**[Open the app](https://mrfolf.github.io/Meal-Planner/)**
+
+It can be installed on a phone or a computer, and opens without internet after the first visit. Or open `index.html` in a browser. It shows every meal with its calories, protein, ingredients and cooking steps.
 
 | File | What it holds |
 |---|---|
