@@ -62,15 +62,6 @@ const MEALS = [
       'Toast the bun. Spread the sauce on the bottom half, then add lettuce, tomato, both patties and the top.'],
     note: 'The fries are optional. Without them, the meal is about 610 kcal.' },
   /* Meal preps: the ingredients are for one portion, and the note says how much to buy for three and how to store them. */
-  { id: 'cheeseburger-pasta', name: 'Cheeseburger pasta', when: ['lunch', 'dinner'], kcal: 740, protein: 58, carbs: 67, fat: 24, art: 'pasta',
-    need: ['80 g pasta', '180 g lean beef mince (5% fat)', '2 slices of American cheese', '50 ml milk', '20 g ketchup', '10 g mustard', 'Salt, pepper, paprika and garlic powder'],
-    steps: [
-      'Boil the pasta in salted water for the time on the packet, then drain it.',
-      'Meanwhile, put the mince in a hot non-stick pan. Break it up and cook for 5 to 7 minutes, until no pink is left.',
-      'Stir in the spices, ketchup and mustard.',
-      'Turn the heat to low, add the milk and cheese, and stir until it turns into a smooth sauce.',
-      'Mix in the pasta and divide it into boxes.'],
-    note: 'Meal prep for 3 boxes: 240 g pasta, 540 g mince, 6 slices of cheese, 150 ml milk, 60 g ketchup and 30 g mustard. Keeps 3 days in the fridge, or freeze it. Add a splash of milk before you reheat it.' },
   { id: 'bbq-chicken-rice', name: 'BBQ chicken rice box', when: ['lunch', 'dinner'], kcal: 640, protein: 50, carbs: 78, fat: 12, art: 'rice',
     need: ['80 g rice', '180 g chicken breast', '35 g BBQ sauce', '1 slice of American cheese', 'Paprika, garlic powder, salt and pepper'],
     steps: [
