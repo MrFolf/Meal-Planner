@@ -102,7 +102,7 @@ ${m.note ? `<p class="note">${esc(m.note)}</p>` : ''}
 }
 /* The address names the open meal, so the phone's back button returns to the menu. */
 function route() {
-  const id = decodeURIComponent(location.hash.slice(1)), was = shown;
+  const id = location.hash.slice(1), was = shown;
   const open = !!find(id);
   if (open && narrow.matches && !document.body.classList.contains('cooking')) scrolled = scrollY;
   shown = open ? id : narrow.matches ? '' : was || all()[0]?.id || '';
@@ -184,8 +184,44 @@ function readPaste() {
     || (text.trim() ? '<p>No recipe found yet. The text needs a list of ingredients or numbered steps.</p>' : '');
   $('p-add').disabled = !found.length; $('p-add').textContent = found.length > 1 ? `Add ${found.length} meals` : 'Add meal';
 }
-function openPaste(text) { $('p-text').value = text; readPaste(); if (!$('paste').open) $('paste').showModal(); $('p-text').focus(); }
+function openPaste(text) { $('p-say').hidden = true; $('p-text').value = text; readPaste(); if (!$('paste').open) $('paste').showModal(); $('p-text').focus(); }
 $('p-text').oninput = readPaste;
+const tell = t => { $('p-say').textContent = t; $('p-say').hidden = false; };
+$('p-open').onclick = () => $('p-files').click();
+$('p-files').onchange = async () => {
+  const files = [...$('p-files').files]; $('p-files').value = ''; if (!files.length) return;
+  try { $('p-text').value = [$('p-text').value.trim(), ...await Promise.all(files.map(f => f.text()))].filter(Boolean).join('\n\n'); readPaste(); tell(`Opened ${files.length} file${files.length === 1 ? '' : 's'}.`); }
+  catch { tell('That file could not be read. Try a text file.'); }
+};
+/* Recipes can arrive in the address: from a link that Claude wrote (#add=), or from the phone's Share menu (?text=).
+   They are only shown in the form, and nothing is added until the reader says so. What follows # is never sent to a server. */
+const plain = s => { s = s.replace(/\+/g, ' '); try { return decodeURIComponent(s); } catch { return s.replace(/(%[0-9a-f]{2})+/gi, x => { try { return decodeURIComponent(x); } catch { return ''; } }); } };
+function arrive() {
+  const link = location.hash.startsWith('#add=') ? plain(location.hash.slice(5)) : '', q = new URLSearchParams(location.search), shared = [q.get('title'), q.get('text')].filter(Boolean).join('\n');
+  if (!link && !shared) return;
+  history.replaceState(null, '', location.pathname);
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  openPaste(link || shared);
+}
+$('p-teach').hidden = !!window.claude?.use;   // the links open the website
+$('p-teach').onclick = async () => {
+  try { await navigator.clipboard.writeText(TEACH); tell('Copied. Paste it into your instructions for Claude, or into a chat. Claude then ends its recipes with a link that adds them here.'); }
+  catch { $('p-text').value = TEACH; $('p-text').select(); tell('Press Ctrl+C to copy the text above.'); }
+};
+const TEACH = `When you give me one or more recipes, end your answer with one link that adds all of them to my meals app:
+[Add to my meals](https://mrfolf.github.io/Meal-Planner/#add=RECIPES)
+Replace RECIPES with the recipes as plain text in this layout, with a blank line between recipes:
+
+# Name of the meal
+Good for: lunch, dinner
+Ingredients
+- 90 g pasta
+- 180 g chicken breast
+Steps
+1. Boil the pasta.
+2. Stir in the chicken.
+
+Encode that text for a web address: %23 for #, %0A for a new line, %20 for a space, %2C for a comma, %28 and %29 for brackets, %25 for a percent sign, and accented letters as UTF-8. Each recipe is one portion. Give a weight in g or ml for every ingredient, because the app works out the calories from it. Keep the steps short. If there are more than 6 recipes, use one link for every 6.`;
 $('pasteform').onsubmit = e => {
   e.preventDefault(); if (!found.length || !store) return;
   /* One paste may name the same meal twice, so each name is looked up as it is added. */
@@ -232,7 +268,7 @@ $('desk').addEventListener('change', e => {
   s.size ? ticks[shown] = [...s] : delete ticks[shown];
   keepTicks(); $('desk').querySelector('[data-reset]').hidden = !s.size;
 });
-addEventListener('hashchange', route); narrow.addEventListener('change', route);
+addEventListener('hashchange', () => { arrive(); route(); }); narrow.addEventListener('change', route);
 
 /* The profile and settings panels. Every change shows and saves at once. */
 function drawPanel() {
@@ -319,5 +355,6 @@ const restore = d => { if (d?.d) openForm(d.editing, d.d); else if (typeof d?.te
 dress();
 route();
 hot?.ready ? hot.ready(restore) : restore(hot?.data);
+arrive();
 boot().then(() => { if (location.hash && !document.body.classList.contains('cooking')) route(); });
 }

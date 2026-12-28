@@ -29,6 +29,8 @@ try{const s=JSON.parse(localStorage.getItem('meals-me')).settings,d=document.doc
   <div class="head"><h2 id="ph">Add a meal</h2><button type="button" class="close" data-close aria-label="Close">×</button></div>
   <label>Paste a recipe<textarea id="p-text" rows="11" spellcheck="false" aria-describedby="p-help" placeholder="Pesto chicken pasta&#10;635 kcal, 53 g protein&#10;&#10;Ingredients&#10;- 90 g pasta&#10;- 180 g chicken breast&#10;&#10;Steps&#10;1. Boil the pasta."></textarea></label>
   <p id="p-help">Copy the whole answer from Claude and paste it here. It can hold more than one recipe.</p>
+  <div class="end"><button type="button" class="cancel" id="p-open">Open files</button><button type="button" class="cancel" id="p-teach">Copy instructions for Claude</button><input type="file" id="p-files" accept=".txt,.md,text/plain,text/markdown" multiple hidden></div>
+  <p id="p-say" role="status" hidden></p>
   <div id="p-found" role="status"></div>
   <div class="end"><button class="add-btn" id="p-add" disabled>Add meal</button><button type="button" class="cancel" id="p-hand">Type it in instead</button></div>
 </form></dialog>
